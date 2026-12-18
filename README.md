@@ -1,19 +1,19 @@
 # Heat Ready Europe
-Heat Ready Europe estimates how much summer heat raises weekly deaths in 73 regions of Greece,
-Spain, France and Italy, for five age groups. The data goes into PostgreSQL and MongoDB, a gradient
-boosting model learns from 2015-2019 and is tested on 2023-2024, and a Streamlit dashboard shows
-the results.
+We built Heat Ready Europe to answer one question: which regions of Greece, Spain, France and Italy
+have the biggest rise in deaths in hot weeks, and can a model estimate this better than a simple
+average? We combine weekly deaths and population from Eurostat with daily weather from Open-Meteo
+for 73 regions and the summers of 2015 to 2024. We store the data in PostgreSQL and MongoDB, train
+a gradient boosting model, and show the results in a Streamlit dashboard.
 
-Module H9PAI Programming for Artificial Intelligence, National College of Ireland.
+H9PAI Programming for Artificial Intelligence, National College of Ireland.
 Team: Karan Ray (26132338), Merve Kara (25275852), Srinibas (25261941).
-## 1. What you need
-- Python 3.12
-- Docker Desktop, open and running
-- The folder `data/raw/` with the downloaded data (not in git). Without it, step 4 downloads
-  everything again, and the sources may have changed their numbers a little since December 2026.
 
-Run every command from the project folder.
-## 2. Setup (once)
+## 1. What you need
+- Python 3.12 and Docker Desktop, open and running
+- Our data files in data/raw/. They are in this repository, so you get exactly the data we used and the same numbers. Without them, the pipeline downloads everything again (about 2 hours).
+
+Run all commands from the project folder.
+## 2. Setup
 ```bash
 python3.12 -m venv .venv
 source .venv/bin/activate
@@ -22,47 +22,40 @@ cp .env.example .env
 ```
 On Windows, use `py -3.12 -m venv .venv`, `.venv\Scripts\activate` and `copy .env.example .env`.
 
-Open `.env` and fill in the four blanks: a user name and a password for each database, with
-letters and numbers only. Do this before the first start: a database takes its password from
-`.env` only when it is created. If port 55433 or 57018 is already in use, change `PGPORT` or
-`MONGO_PORT` in `.env`. Then start the databases and test the connections:
+Fill in the four blanks in `.env` (a user name and a password for each database, letters and
+numbers only) before you start the databases for the first time. If port 55433 or 57018 is
+already used, change `PGPORT` or `MONGO_PORT` there.
 ```bash
 docker compose up -d --wait
 python src/db.py
 ```
-Expected output: `PostgreSQL version: 17...` and `MongoDB version: 8...`
-## 3. Load the saved weather
-This takes a few seconds and saves about 2 hours of downloading. On Windows, run it in Git Bash.
+You should see `PostgreSQL version: 17...` and `MongoDB version: 8...`
+## 3. Load our saved weather
 ```bash
 docker compose exec -T mongodb sh -c 'mongorestore -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --archive --gzip' < data/raw/raw_weather.archive.gz
 ```
-Without this file, step 4 downloads the weather: 730 requests, 8 seconds apart. Ctrl+C stops the
-download, and the next run goes on where it stopped.
+This takes a few seconds. On Windows, run it in Git Bash.
 ## 4. Run the pipeline
 ```bash
 python run_pipeline.py
 ```
-It takes about 2 minutes. It creates the tables, runs the four steps below in order and stops at
-the first error. The console shows step durations and reports failed launches or exit codes.
+It takes about 2 minutes. It creates the tables, runs our four steps in order and stops at the
+first error.
 
 | Step | Command | Expected output |
 |---|---|---|
 | 1 | `python src/ingest.py` | `Regions saved: 80`, `Regions used: 73`, `Deaths rows: 302760`, `Population rows: 17820`, `Weather already saved: 730 of 730` |
 | 2 | `python src/clean.py` | `population_clean rows: 3650`, `weather_weekly records: 13140`, `weekly_deaths_clean rows: 65700`, then the data quality check |
 | 3 | `python src/model.py` | `Cross-validation MAE: 3.693`, `Heat scores: 365`, EL54 first for 80+ |
-| 4 | `python src/evaluate.py` | the results of section 7, and two charts in `results/` |
+| 4 | `python src/evaluate.py` | our results below, and two charts in `results/` |
 
-One part can run on its own: `files`, `regions`, `deaths`, `population` or `weather` for
-`ingest.py`, and `population`, `weather`, `deaths` or `quality` for `clean.py`. Example:
+Each part can also run alone, for example `python src/ingest.py regions` or
 `python src/clean.py quality`.
-## 5. Open the dashboard
+## 5. Dashboard and tests
 ```bash
 streamlit run src/app.py
 ```
-It opens at http://localhost:8501. The 7 pages have a button each at the top: Overview, Method and
-limits, Data and quality, Map and ranking, One region, Compare countries and Model results.
-`graphs/` has pictures of the 26 dashboard graphs.
-## 6. Run the tests
+The dashboard opens at http://localhost:8501, with a button for each of its 7 pages at the top.
 ```bash
 pytest
 ```
@@ -118,17 +111,18 @@ docker compose stop
 This keeps the data. `docker compose down -v` deletes it.
 ## 9. Datasets
 
+The most sensitive region for people aged 80+ is EL54 Ipeiros in Greece, with a heat score of
++22.0%. The heat score is an estimate of a link between heat and deaths, not proof of a cause.
+## 7. Datasets
+
 | Dataset | Source and access date | Licence | Structure | Records and filtering |
 |---|---|---|---|---|
 | Weekly deaths | Eurostat [demo_r_mwk3_20](https://ec.europa.eu/eurostat/databrowser/view/demo_r_mwk3_20/default/table), 9 Dec 2026 | Eurostat reuse policy | TSV, one column per week, values like `412 p` | 302,760 loaded (both sexes, 4 countries, 2015-2024); 65,700 used (73 regions, 5 age groups, weeks 22-39) |
 | Population | Eurostat [demo_r_pjangrp3](https://ec.europa.eu/eurostat/databrowser/view/demo_r_pjangrp3/default/table), 9 Dec 2026 | Eurostat reuse policy | TSV, one column per year | 17,820 loaded; 19 age bands added into 5 groups: 3,650 |
 | Region maps | Eurostat [GISCO NUTS 2021](https://gisco-services.ec.europa.eu/distribution/v2/nuts/), 9 Dec 2026 | © EuroGeographics for the administrative boundaries | GeoJSON | 80 regions loaded, 73 used (without FRY1-FRY5, ES63, ES64) |
 | Daily weather | [Open-Meteo](https://open-meteo.com/en/docs/historical-weather-api), 13 Dec 2026 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | JSON, one document per region and year | 730 documents (107,310 days); 13,140 weeks |
-
-`data/sample/` has a small sample of each file.
-## 10. Code sources
-The code was adapted from the examples on these pages: names, data and settings were changed, and
-examples were combined.
+## 8. Code sources
+We adapted our code from the examples on these pages and changed the names, data and settings.
 
 | File | Pages |
 |---|---|
