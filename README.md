@@ -66,7 +66,7 @@ limits, Data and quality, Map and ranking, One region, Compare countries and Mod
 ```bash
 pytest
 ```
-Expected output: `24 passed`. The tests need no database. They check reading, cleaning, the model
+Expected output: `26 passed`. The tests need no database. They check reading, cleaning, the model
 and the dashboard, also with bad input such as missing weeks, duplicate or missing age bands, and invalid numbers.
 ## 7. Results you should get
 

@@ -104,6 +104,21 @@ def test_quality_row():
     assert row["saved_rows"] == 2
     assert row["duplicate_rows"] == 1
     assert row["empty_values"] == 1
+    with pytest.raises(ValueError, match="test: expected 3 rows, saved 2, duplicate rows: 1, empty values: 1"):
+        clean.validate_quality(row)
+
+
+def test_empty_population_with_correct_row_count():
+    table = pd.DataFrame({"region": ["ES30"], "population": [None]})
+    row = clean.quality_row("population_clean", table, ["region"], 1)
+    with pytest.raises(ValueError, match="^population_clean: empty values: 1$"):
+        clean.validate_quality(row)
+
+
+def test_complete_population_passes_quality_check():
+    table = pd.DataFrame({"region": ["ES30"], "population": [375748]})
+    clean.validate_quality(clean.quality_row("population_clean", table, ["region"], 1))
+
 
 def test_missing_setting(monkeypatch):
     monkeypatch.delenv("PGHOST", raising=False)
