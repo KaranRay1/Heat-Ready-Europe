@@ -110,10 +110,3 @@ examples were combined.
 | `test_pipeline.py`, `conftest.py` | pytest [start](https://docs.pytest.org/en/stable/getting-started.html), [conftest](https://docs.pytest.org/en/stable/reference/fixtures.html#conftest-py-sharing-fixtures-across-multiple-files), [raises](https://docs.pytest.org/en/stable/how-to/assert.html), [tmp_path](https://docs.pytest.org/en/stable/how-to/tmp_path.html), [fixtures](https://docs.pytest.org/en/stable/how-to/fixtures.html) and [monkeypatch](https://docs.pytest.org/en/stable/how-to/monkeypatch.html); [Streamlit AppTest](https://docs.streamlit.io/develop/api-reference/app-testing/st.testing.v1.apptest) |
 | `config.toml` | Streamlit [config.toml](https://docs.streamlit.io/develop/api-reference/configuration/config.toml) |
 | `run_pipeline.py` | [GfG subprocess](https://www.geeksforgeeks.org/python/python-subprocess-module/); [Python subprocess](https://docs.python.org/3/library/subprocess.html) |
-## 11. Credits
-
-- **Earlier version:** this is a shorter version of the team's own project `heatready`.
-- **HeatReadyPlus:** the ideas for the data quality table, the training year check and the bad
-  input tests come from this project.
-- **AI help:** the code and this README were written with Claude Code (Anthropic), using the pages in
-  section 10.
