@@ -47,6 +47,18 @@ def test_web_page_instead_of_data_file():
     with pytest.raises(ValueError, match="did not send a data file"):
         ingest.check_download("deaths.tsv.gz", b"<html>Error</html>")
 
+@pytest.mark.parametrize("bands, error", [
+    (["Y80-84", "Y_GE90"], "Missing age band"),
+    (["Y80-84", "Y85-89", "Y85-89", "Y_GE90"], "Duplicate age band"),
+])
+def test_invalid_population_bands(bands, error):
+    table = pd.DataFrame({
+        "nuts_code": "ES30", "year": 2023, "age_code": bands, "population": 100,
+    })
+    with pytest.raises(ValueError, match=error):
+        clean.group_ages(table)
+
+
 def test_group_ages():
     table = pd.DataFrame({
         "nuts_code": "ES30",
