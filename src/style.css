@@ -1,0 +1,7 @@
+[data-testid="stApp"] {background: #f5f7fa;}
+[data-testid="stHeader"] {background: #ffffff; border-bottom: 1px solid #d8dee6;}
+[data-testid="stMainBlockContainer"] {padding: 5.2rem 3rem 1.5rem; max-width: 1400px;}
+[data-testid="stMetric"] {background: #ffffff; padding: 0.8rem 1.1rem;}
+[data-testid="stMetric"] > div {padding: 0;}
+[class*="st-key-card"] {background: #ffffff; padding: 1.2rem 1.4rem;}
+h5 {padding-bottom: 0.8rem !important;}
