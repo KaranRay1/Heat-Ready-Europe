@@ -87,6 +87,18 @@ def quality_row(name, table, keys, expected):
         "empty_values": int(table.isnull().sum().sum()),
     }
 
+def validate_quality(row):
+    problems = []
+    if row["saved_rows"] != row["expected_rows"]:
+        problems.append(f"expected {row['expected_rows']} rows, saved {row['saved_rows']}")
+    if row["duplicate_rows"]:
+        problems.append(f"duplicate rows: {row['duplicate_rows']}")
+    if row["empty_values"]:
+        problems.append(f"empty values: {row['empty_values']}")
+    if problems:
+        raise ValueError(f"{row['_id']}: {', '.join(problems)}")
+
+
 def check_quality(mongo):
     population = read_table("population_clean", POPULATION_KEYS + ["population"])
     deaths = read_table("weekly_deaths_clean", DEATHS_COLUMNS)
@@ -107,10 +119,7 @@ def check_quality(mongo):
         print("Duplicate rows:", row["duplicate_rows"])
         print("Empty values:", row["empty_values"])
         print("-" * 50)
-        if row["saved_rows"] != row["expected_rows"]:
-            raise ValueError(f"{row['_id']} has the wrong number of rows")
-        if row["duplicate_rows"] > 0 or row["empty_values"] > 0:
-            raise ValueError(f"{row['_id']} has duplicate rows or empty values")
+        validate_quality(row)
     return len(rows)
 
 if __name__ == "__main__":
