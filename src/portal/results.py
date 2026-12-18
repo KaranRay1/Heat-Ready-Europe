@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pandas as pd
 import plotly.express as px
 import streamlit as st
@@ -19,9 +21,9 @@ show_numbers({
     "Model is better in, 80+": f"{(regions['Model'] < regions[AVERAGE]).sum()} of 73 regions",
     "Ranking stability, 80+ (1 is perfect)": f"{spearman['80+']:.2f}",
 })
-accuracy, hard, where, stable, july, weather, numbers = st.tabs([
+accuracy, hard, where, stable, july, weather, population, numbers = st.tabs([
     "Accuracy", "Difficult cases", "Where is it better?", "Ranking stability", "July 2023",
-    "Weather values", "All numbers",
+    "Weather values", "Population size", "All numbers",
 ])
 with accuracy:
     measure = st.radio("Measure", ["MAE", "RMSE"], horizontal=True)
@@ -102,13 +104,46 @@ with weather:
                  labels={"name": "", "value": "Rise in error when the values are mixed up"})
     fig.update_traces(textposition="outside")
     show_chart("E5: weather values the model uses most in hot weeks", fig, 500)
+with population:
+    path = Path(__file__).resolve().parents[2] / "results" / "population_evaluation.csv"
+    st.caption("E6 uses a saved export for summers 2023 and 2024. After a new pipeline run, "
+               "run python src/population_evaluation.py and refresh this page.")
+    age = st.selectbox("E6 age group", list(AGE_LABELS), format_func=AGE_LABELS.get)
+    sizes = ["small", "medium", "large"]
+    columns = ["regions", "mae", "baseline_mae", "rmse", "improvement_pct", "spearman_rho"]
+    try:
+        saved = pd.read_csv(path)
+        rows = saved.loc[saved["age_group"] == age].set_index("size")
+        if sorted(rows.index) != sorted(sizes):
+            raise ValueError("Incomplete population groups")
+        rows = rows.loc[sizes, columns].astype(float)
+        if rows.isin([float("inf"), -float("inf")]).any().any() or rows.isna().any().any():
+            raise ValueError("Invalid E6 metrics")
+    except (OSError, KeyError, ValueError, TypeError):
+        st.info("E6 export missing or incomplete. Run python src/population_evaluation.py.")
+    else:
+        st.write(f"Regions are grouped by their average population aged {AGE_LABELS[age]} "
+                 "in 2023 and 2024. Lower error is better.")
+        chart = rows.rename(columns={"mae": "Model", "baseline_mae": AVERAGE}).reset_index()
+        fig = px.bar(chart, x="size", y=METHODS, barmode="group", text_auto=".2f",
+                     color_discrete_map=COLOURS,
+                     labels={"size": "Population group", "value": "MAE (deaths per 100,000)"})
+        show_chart(f"E6: weekly prediction error by population size, {AGE_LABELS[age]}", fig)
+        st.write(f"Spearman ρ = {rows['spearman_rho'].iloc[0]:.3f} across "
+                 f"{int(rows['regions'].sum())} regions. A negative value means larger "
+                 "age groups tend to have smaller prediction errors.")
+        st.dataframe(rows.drop(columns="spearman_rho").reset_index().round(3).rename(columns={
+            "size": "Size", "regions": "Regions", "mae": "Model MAE", "rmse": "Model RMSE",
+            "baseline_mae": "Baseline MAE", "improvement_pct": "MAE reduction (%)",
+        }), hide_index=True)
+        st.download_button("Download E6 for all ages", saved.to_csv(index=False), path.name)
 with numbers:
     table = metrics.rename(columns={
         "test_name": "Test", "subset_name": "Rows or column tested", "metric_name": "Measure",
         "model_name": "Method", "value": "Value",
     })
-    with card("All test results of the last run"):
+    with card("Pipeline results (E6 is available under Population size)"):
         st.dataframe(table, hide_index=True, height=500, column_config={
             "Value": st.column_config.NumberColumn(format="%.3f"),
         })
-        st.download_button("Download all results", table.to_csv(index=False), "results.csv")
+        st.download_button("Download pipeline results", table.to_csv(index=False), "results.csv")
