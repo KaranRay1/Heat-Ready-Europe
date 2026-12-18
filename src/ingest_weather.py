@@ -86,4 +86,4 @@ def load_weather(mongo):
             })
             print("Weather saved:", key)
             time.sleep(8)
-    return mongo["raw_weather"].count_documents({})
+    return mongo["raw_weather"].count_documents({}) 
