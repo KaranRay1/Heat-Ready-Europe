@@ -66,7 +66,7 @@ limits, Data and quality, Map and ranking, One region, Compare countries and Mod
 ```bash
 pytest
 ```
-Expected output: `26 passed`. The tests need no database. They check reading, cleaning, the model
+Expected output: `33 passed`. The tests need no database. They check reading, cleaning, the model
 and the dashboard, also with bad input such as missing weeks, duplicate or missing age bands, and invalid numbers.
 ## 7. Results you should get
 
@@ -77,6 +77,40 @@ and the dashboard, also with bad input such as missing weeks, duplicate or missi
 | E3 | Is the ranking stable when one training year is left out? (Spearman) | 80+ 0.92, 60-79 0.83, 40-59 0.68, 20-39 0.62, under 20 0.53 |
 | E4 | Did regions with a high score have more deaths in the July 2023 heatwave? (Spearman, 80+) | 0.43 for 52 regions, but only 0.19 with a fully separate score from 2015-2019 |
 | E5 | Which weather values does the model use most in hot weeks? (rise in MAE when one is mixed up) | warm nights 0.40, heat 1 week before 0.23, average temperature 0.17 |
+## E6. Prediction errors by population size (optional)
+
+After the pipeline finishes, run `python src/population_evaluation.py` from the project root.
+E6 joins PostgreSQL population and death counts to MongoDB `test_predictions` by region,
+age, ISO year and week. It requires the complete 2023-2024 panel (13,140 unique keys).
+Use both databases from the same pipeline run. The original prediction records lack a run ID,
+so matching keys alone cannot detect stale predictions. E6 never retrains the model.
+
+- **E6.1** Within each age group, split the 73 regions at the 1/3 and 2/3 quantiles of
+  their mean January population for that age group over the two years. Ties stay together.
+  Calculate MAE and RMSE over all 36 weeks per region in each band, in deaths per 100,000.
+- **E6.2** Spearman rho relates mean population to regional MAE across 73 regions per age
+  group. Each age group has one rho, repeated across its three CSV rows. A constant series
+  gives a blank result. Small denominators can make rates more variable. This is descriptive.
+- **E6.3** Improvement is 100 × (1 − model MAE / historical baseline MAE). Positive values
+  favour the model. A zero baseline MAE gives a blank percentage.
+
+Only `population_evaluation` is written in MongoDB. A unique experiment and input SHA-256
+index keeps reruns of unchanged inputs together. Aggregation expands the stored results into
+15 rows in `results/population_evaluation.csv`, replacing the previous local export.
+The database-free tests use 12 saved rows from this run (see `tests/e6_sample.csv`).
+
+For the included snapshot, model MAE was lower than the historical baseline in all
+15 bands. Among people aged 80+, small and large cohorts had MAEs of 23.31 and 11.23
+deaths per 100,000 respectively. Both improved on the baseline (14.93% and 16.34%).
+The regional correlation was −0.786 for this age group. Differences in the variability of
+rates and country composition can contribute to this pattern.
+
+To inspect the stored summary in mongosh after selecting the project database:
+
+```javascript
+db.population_evaluation.find({experiment: "E6"}, {_id: 0, input_sha256: 1, observations: 1, "ages.age_group": 1, "ages.spearman_rho": 1})
+```
+
 ## 8. Stop the databases
 ```bash
 docker compose stop
