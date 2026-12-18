@@ -1,7 +1,7 @@
 import plotly.express as px
 import streamlit as st
-from load import (AGE_LABELS, AVERAGE, COLOURS, card, choose_age, load_documents, load_scores,
-                  load_weekly, ranking_stability, show_chart, show_numbers)
+from load import (AGE_LABELS, AVERAGE, COLOURS, card, choose_age, load_scores, load_weekly,
+                  ranking_stability, show_chart, show_numbers)
 
 st.title("One region")
 left, middle, right = st.columns([1, 2, 1])
@@ -22,10 +22,6 @@ show_numbers({
     "Extra deaths per hot week": f"{score['extra_deaths_per_hot_week']:+.1f}",
     f"Hot weeks in {year}": len(hot),
 })
-briefings = load_documents("ai_briefings")
-if not briefings.empty:
-    for briefing in briefings[briefings["_id"] == score["_id"]].to_dict("records"):
-        st.info(f"{briefing['text']} *(Written by {briefing['source']}, numbers checked.)*")
 
 def make_lines(columns, colours, y_title):
     fig = px.line(one_year, x="iso_week", y=columns, markers=True, color_discrete_map=colours,

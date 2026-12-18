@@ -1,8 +1,8 @@
 from datetime import datetime, timezone
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.model_selection import GridSearchCV, LeaveOneGroupOut
-from clean import COVID_YEARS, DEATHS_KEYS, TRAINING_YEARS, WEATHER_COLUMNS
-from db import plain_values, read_table, run_parts, save_table
+from db import (COVID_YEARS, DEATHS_KEYS, TRAINING_YEARS, WEATHER_COLUMNS, plain_values, read_table,
+                run_parts, save_table)
 
 FEATURES = DEATHS_KEYS + WEATHER_COLUMNS
 TARGET = "rate_per_100k"

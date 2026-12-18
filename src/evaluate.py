@@ -1,29 +1,16 @@
 import uuid
-from pathlib import Path
-import matplotlib
-import matplotlib.pyplot as plt
 import pandas as pd
 from scipy.stats import spearmanr
 from sklearn.base import clone
 from sklearn.inspection import permutation_importance
 from sklearn.metrics import mean_absolute_error, root_mean_squared_error
-from clean import DEATHS_KEYS, TRAINING_YEARS
-from db import get_pg_connection, run_parts, save_table
+from charts import save_charts
+from db import (AGE_LABELS, DEATHS_KEYS, TEST_YEARS, TRAINING_YEARS, get_pg_connection, run_parts,
+                save_table)
 from model import (FEATURES, TARGET, baseline_predict, heat_scores, is_hot_week, load_data,
                    train_model, training_rows, training_weeks)
 
-matplotlib.use("Agg")
-RESULTS_DIR = Path(__file__).resolve().parent.parent / "results"
-TEST_YEARS = [2023, 2024]
 HEATWAVE_WEEKS = [28, 29, 30]
-COUNTRY_NAMES = {"EL": "Greece", "ES": "Spain", "FR": "France", "IT": "Italy"}
-AGE_LABELS = {
-    "Y_GE80": "80+",
-    "Y60-79": "60-79",
-    "Y40-59": "40-59",
-    "Y20-39": "20-39",
-    "Y_LT20": "under 20",
-}
 metrics = []
 
 def add_metric(model_name, test_name, metric_name, subset_name, value):
@@ -94,38 +81,6 @@ def weather_use_e5(model, data):
     for name, value in zip(FEATURES, result.importances_mean):
         add_metric("gradient_boosting", "E5", "MAE rise", name, value)
 
-def heatwave_chart(table):
-    fig, ax = plt.subplots(layout="constrained")
-    for code, name in COUNTRY_NAMES.items():
-        part = table[table["nuts_code"].str.startswith(code)]
-        ax.scatter(part["pct_effect"], part["rise"], label=name)
-    ax.axhline(0, color="grey")
-    ax.set_xlabel("Heat score, 80+ (%)")
-    ax.set_ylabel("Rise in death rate, July 2023 vs 2015-2019 (%)")
-    ax.set_title("E4: July 2023 heatwave")
-    ax.legend()
-    fig.savefig(RESULTS_DIR / "e4_heatwave.png", dpi=150)
-    plt.close(fig)
-
-def error_chart(table):
-    mae = table[(table["metric_name"] == "MAE") & table["test_name"].isin(["E1", "E2"])]
-    names = {"baseline": "Average 2015-2019", "no_weather": "Model without weather",
-             "gradient_boosting": "Model"}
-    heights = {}
-    for name, label in names.items():
-        heights[label] = list(mae[mae["model_name"] == name]["value"])
-    fig, ax = plt.subplots(layout="constrained")
-    bars = ax.grouped_bar(heights, tick_labels=list(mae["subset_name"].unique()),
-                          colors=["#9c9c9c", "#84b9f3", "#257de0"])
-    for container in bars.bar_containers:
-        ax.bar_label(container, fmt="%.1f", padding=3)
-    ax.margins(y=0.1)
-    ax.set_ylabel("MAE (weekly deaths per 100,000)")
-    ax.set_title("E1 and E2: error in 2023 and 2024")
-    ax.legend()
-    fig.savefig(RESULTS_DIR / "e1_e2_errors.png", dpi=150)
-    plt.close(fig)
-
 def save_metrics():
     run_id = str(uuid.uuid4())
     sql = """
@@ -138,7 +93,6 @@ def save_metrics():
             cur.executemany(sql, [(run_id, *metric) for metric in metrics])
 
 def evaluate(mongo):
-    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     data = load_data()
     model = train_model(training_rows(data)).best_estimator_
     scores = heat_scores(model, data)
@@ -152,8 +106,7 @@ def evaluate(mongo):
     weather_use_e5(model, data)
     columns = ["model_name", "test_name", "metric_name", "subset_name", "value"]
     table = pd.DataFrame(metrics, columns=columns)
-    heatwave_chart(heatwave)
-    error_chart(table)
+    save_charts(heatwave, table)
     save_metrics()
     save_table(mongo, "test_predictions", predictions)
     save_table(mongo, "heatwave_2023", heatwave)

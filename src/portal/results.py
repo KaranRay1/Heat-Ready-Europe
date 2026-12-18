@@ -1,17 +1,11 @@
 import pandas as pd
 import plotly.express as px
 import streamlit as st
-from load import (AGE_LABELS, AVERAGE, BLUE, COLOURS, DOTS, card, choose_age, improvement,
-                  load_documents, load_errors, load_metrics, load_scores, make_map, show_chart,
-                  show_numbers)
+from db import WEATHER_NAMES
+from load import (AGE_LABELS, AVERAGE, BLUE, COLOURS, DOTS, card, choose_age, error_bars,
+                  improvement, load_documents, load_errors, load_metrics, load_scores, make_map,
+                  show_chart, show_numbers)
 
-WEATHER_NAMES = {
-    "temp_min": "Warm nights", "temp_mean": "Average temperature",
-    "temp_max": "Highest temperature", "feels_like_max": "Feels-like temperature",
-    "humidity_mean": "Humidity", "hot_day_count": "Number of hot days",
-    "heatwave_length": "Longest hot run", "temp_max_lag1": "Heat 1 week before",
-    "temp_max_lag2": "Heat 2 weeks before", "temp_max_lag3": "Heat 3 weeks before",
-}
 METHODS = [AVERAGE, "Model"]
 metrics = load_metrics()
 spearman = metrics[metrics["metric_name"] == "Spearman"].set_index("subset_name")["value"]
@@ -29,14 +23,6 @@ accuracy, hard, where, stable, july, weather, numbers = st.tabs([
     "Accuracy", "Difficult cases", "Where is it better?", "Ranking stability", "July 2023",
     "Weather values", "All numbers",
 ])
-
-def error_bars(rows):
-    fig = px.bar(rows, x="subset_name", y="value", color="model_name", barmode="group",
-                 text_auto=".1f", color_discrete_map=COLOURS,
-                 labels={"subset_name": "", "model_name": "", "value": "Deaths per 100,000"})
-    fig.update_traces(textposition="outside")
-    return fig
-
 with accuracy:
     measure = st.radio("Measure", ["MAE", "RMSE"], horizontal=True)
     rows = metrics[(metrics["metric_name"] == measure) & metrics["test_name"].isin(["E1", "E2"])]

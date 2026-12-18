@@ -1,12 +1,44 @@
 import os
 import sys
 from datetime import datetime, timezone
+from pathlib import Path
 import pandas as pd
 import psycopg
 from dotenv import load_dotenv
 from pymongo import MongoClient
 
 load_dotenv()
+RAW_DIR = Path(__file__).resolve().parent.parent / "data" / "raw"
+COUNTRIES = ["EL", "ES", "FR", "IT"]
+COUNTRY_NAMES = {"EL": "Greece", "ES": "Spain", "FR": "France", "IT": "Italy"}
+EXCLUDED_REGIONS = ["FRY1", "FRY2", "FRY3", "FRY4", "FRY5", "ES63", "ES64"]
+YEARS = list(range(2015, 2025))
+TRAINING_YEARS = [2015, 2016, 2017, 2018, 2019]
+COVID_YEARS = [2020, 2021, 2022]
+SUMMER_WEEKS = list(range(22, 40))
+TEST_YEARS = [2023, 2024]
+AGE_GROUPS = ["Y_LT20", "Y20-39", "Y40-59", "Y60-79", "Y_GE80"]
+AGE_LABELS = {
+    "Y_GE80": "80+",
+    "Y60-79": "60-79",
+    "Y40-59": "40-59",
+    "Y20-39": "20-39",
+    "Y_LT20": "under 20",
+}
+POPULATION_KEYS = ["nuts_code", "age_group", "year"]
+WEATHER_KEYS = ["nuts_code", "iso_year", "iso_week"]
+DEATHS_KEYS = ["nuts_code", "age_group", "iso_year", "iso_week"]
+WEATHER_COLUMNS = [
+    "temp_max", "temp_mean", "temp_min", "feels_like_max", "humidity_mean",
+    "hot_day_count", "heatwave_length", "temp_max_lag1", "temp_max_lag2", "temp_max_lag3",
+]
+WEATHER_NAMES = {
+    "temp_min": "Warm nights", "temp_mean": "Average temperature",
+    "temp_max": "Highest temperature", "feels_like_max": "Feels-like temperature",
+    "humidity_mean": "Humidity", "hot_day_count": "Number of hot days",
+    "heatwave_length": "Longest hot run", "temp_max_lag1": "Heat 1 week before",
+    "temp_max_lag2": "Heat 2 weeks before", "temp_max_lag3": "Heat 3 weeks before",
+}
 
 def get_setting(name):
     value = os.getenv(name)
@@ -40,6 +72,9 @@ def read_table(table, columns):
     with get_pg_connection() as conn:
         rows = conn.execute(sql).fetchall()
     return pd.DataFrame(rows, columns=columns)
+
+def used_regions(mongo):
+    return mongo["regions"].distinct("_id", {"in_scope": True})
 
 def plain_values(table):
     return table.astype(object).where(table.notna(), None)

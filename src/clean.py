@@ -1,6 +1,9 @@
 from datetime import date
 import pandas as pd
-from db import get_pg_connection, plain_values, read_table, run_parts
+from clean_weather import clean_weather
+from db import (AGE_GROUPS, COVID_YEARS, DEATHS_KEYS, POPULATION_KEYS, SUMMER_WEEKS, WEATHER_COLUMNS,
+                WEATHER_KEYS, YEARS, get_pg_connection, plain_values, read_table, run_parts,
+                used_regions)
 
 AGE_BANDS = {
     "Y_LT5": "Y_LT20", "Y5-9": "Y_LT20", "Y10-14": "Y_LT20", "Y15-19": "Y_LT20",
@@ -9,25 +12,10 @@ AGE_BANDS = {
     "Y60-64": "Y60-79", "Y65-69": "Y60-79", "Y70-74": "Y60-79", "Y75-79": "Y60-79",
     "Y80-84": "Y_GE80", "Y85-89": "Y_GE80", "Y_GE90": "Y_GE80",
 }
-AGE_GROUPS = ["Y_LT20", "Y20-39", "Y40-59", "Y60-79", "Y_GE80"]
-YEARS = list(range(2015, 2025))
-TRAINING_YEARS = [2015, 2016, 2017, 2018, 2019]
-COVID_YEARS = [2020, 2021, 2022]
-SUMMER_WEEKS = list(range(22, 40))
-POPULATION_KEYS = ["nuts_code", "age_group", "year"]
-WEATHER_KEYS = ["nuts_code", "iso_year", "iso_week"]
-DEATHS_KEYS = ["nuts_code", "age_group", "iso_year", "iso_week"]
-WEATHER_COLUMNS = [
-    "temp_max", "temp_mean", "temp_min", "feels_like_max", "humidity_mean",
-    "hot_day_count", "heatwave_length", "temp_max_lag1", "temp_max_lag2", "temp_max_lag3",
-]
 DEATHS_COLUMNS = (
     DEATHS_KEYS + ["week_start", "deaths", "population", "rate_per_100k"]
     + WEATHER_COLUMNS + ["covid_period", "provisional"]
 )
-
-def used_regions(mongo):
-    return mongo["regions"].distinct("_id", {"in_scope": True})
 
 def read_weather(mongo):
     return pd.DataFrame(list(mongo["weather_weekly"].find({}, {"_id": 0})))
@@ -55,61 +43,6 @@ def clean_population(mongo):
     table = read_table("raw_population", ["nuts_code", "age_code", "year", "population"])
     table = table[table["nuts_code"].isin(used_regions(mongo))]
     return replace_table("population_clean", group_ages(table))
-
-def longest_hot_run(days):
-    longest = 0
-    count = 0
-    for hot in days:
-        if hot:
-            count += 1
-            longest = max(longest, count)
-        else:
-            count = 0
-    return longest
-
-def read_daily_weather(mongo):
-    regions = used_regions(mongo)
-    tables = []
-    for document in mongo["raw_weather"].find({"nuts_code": {"$in": regions}}):
-        table = pd.DataFrame(document["response"]["daily"])
-        table["nuts_code"] = document["nuts_code"]
-        tables.append(table)
-    if len(tables) < len(regions) * len(YEARS):
-        raise RuntimeError("The weather download is not finished")
-    daily = pd.concat(tables, ignore_index=True)
-    daily = daily.sort_values(["nuts_code", "time"])
-    iso = pd.to_datetime(daily["time"]).dt.isocalendar()
-    daily["iso_year"] = iso["year"].astype(int)
-    daily["iso_week"] = iso["week"].astype(int)
-    return daily
-
-def clean_weather(mongo):
-    daily = read_daily_weather(mongo)
-    training = daily[daily["iso_year"].isin(TRAINING_YEARS)]
-    training = training[training["iso_week"].isin(SUMMER_WEEKS)]
-    limits = training.groupby("nuts_code")["temperature_2m_max"].quantile(0.9)
-    daily["is_hot"] = daily["temperature_2m_max"] > daily["nuts_code"].map(limits)
-    weekly = daily.groupby(WEATHER_KEYS, as_index=False).agg(
-        temp_max=("temperature_2m_max", "max"),
-        temp_mean=("temperature_2m_mean", "mean"),
-        temp_min=("temperature_2m_min", "mean"),
-        feels_like_max=("apparent_temperature_max", "max"),
-        humidity_mean=("relative_humidity_2m_mean", "mean"),
-        hot_day_count=("is_hot", "sum"),
-        heatwave_length=("is_hot", longest_hot_run),
-    )
-    groups = weekly.groupby(["nuts_code", "iso_year"])["temp_max"]
-    weekly["temp_max_lag1"] = groups.shift(1)
-    weekly["temp_max_lag2"] = groups.shift(2)
-    weekly["temp_max_lag3"] = groups.shift(3)
-    weekly = weekly[weekly["iso_week"].isin(SUMMER_WEEKS)]
-    documents = plain_values(weekly).to_dict("records")
-    for document in documents:
-        document["_id"] = "{nuts_code}_{iso_year}_{iso_week}".format(**document)
-    mongo["weather_weekly"].delete_many({})
-    mongo["weather_weekly"].insert_many(documents)
-    print("weather_weekly records:", len(documents))
-    return len(documents)
 
 def join_tables(deaths, population, weather):
     table = deaths.merge(population, how="left", on=["nuts_code", "age_group", "iso_year"])

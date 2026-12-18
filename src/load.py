@@ -1,8 +1,7 @@
 import pandas as pd
 import plotly.express as px
 import streamlit as st
-from db import get_mongo_db, read_table
-from evaluate import AGE_LABELS, COUNTRY_NAMES
+from db import AGE_LABELS, COUNTRY_NAMES, get_mongo_db, read_table
 from model import baseline_predict, is_hot_week, training_rows
 
 AVERAGE = "Average 2015-2019"
@@ -90,6 +89,13 @@ def show_chart(title, fig, height=460):
                       legend={"orientation": "h", "y": 1.1, "title": ""}, bargroupgap=0.05)
     with card(title):
         st.plotly_chart(fig, key=f"chart {title}")
+
+def error_bars(rows):
+    fig = px.bar(rows, x="subset_name", y="value", color="model_name", barmode="group",
+                 text_auto=".1f", color_discrete_map=COLOURS,
+                 labels={"subset_name": "", "model_name": "", "value": "Deaths per 100,000"})
+    fig.update_traces(textposition="outside")
+    return fig
 
 def make_map(rows, column, label, **colours):
     features = [
