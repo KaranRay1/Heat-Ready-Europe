@@ -12,7 +12,7 @@ steps_tab, score_tab, model_tab, limits_tab = st.tabs([
     "The flow", "The heat score", "The model and the tests", "Limits",
 ])
 with steps_tab:
-    with card("From raw data to the heat score"):
+    with card("From raw data to model results"):
         st.graphviz_chart("""
             digraph {
                 rankdir=LR
@@ -40,7 +40,7 @@ with steps_tab:
                 }
                 subgraph cluster_5 {
                     label="5. Learn and test"; style="rounded,filled"; color="#e4effb"
-                    "Gradient boosting"; "Tests E1 to E5"
+                    "Gradient boosting"; "Pipeline E1–E5"; "E6 (separate)"
                 }
                 subgraph cluster_6 {
                     label="6. Result"; style="rounded,filled"; color="#fde3d5"
@@ -50,16 +50,21 @@ with steps_tab:
                 {"Daily weather" "Region maps"} -> "MongoDB" -> "Weekly heat"
                 {"Deaths per 100,000" "Weekly heat"} -> "Quality check"
                 "Quality check" -> "Gradient boosting" -> "Heat score"
-                "Gradient boosting" -> "Tests E1 to E5" [constraint=false]
+                "Gradient boosting" -> "Pipeline E1–E5" [constraint=false]
+                "Pipeline E1–E5" -> "E6 (separate)" [style=dashed, constraint=false]
+                "E6 (separate)" -> "Dashboard" [style=dashed]
                 "Heat score" -> "Dashboard" [constraint=false]
-                "Tests E1 to E5" -> "Dashboard"
+                "Pipeline E1–E5" -> "Dashboard"
             }
         """)
+        st.caption("The dashed path shows E6. It reuses saved predictions after the pipeline "
+                   "finishes. Run `python src/population_evaluation.py` after each new run "
+                   "to refresh the CSV under Model results → Population size.")
     show_numbers({
         "Collected": "4 datasets",
         "Stored in": "2 databases",
         "Clean weekly records": "65,700",
-        "Tests of the model": "5 tests",
+        "Evaluations": "5 + 1 optional",
         "Heat scores": f"{len(load_scores())}",
     })
 with score_tab:
@@ -80,12 +85,21 @@ with model_tab:
     with right:
         with card("The tests"):
             st.markdown(
-                "- **E1:** error in all weeks of 2023 and 2024\n"
+                "- **E1:** error across summer weeks in 2023 and 2024\n"
                 "- **E2:** error in hot weeks, with and without the weather data\n"
                 "- **E3:** ranking stability when one training year is left out\n"
                 "- **E4:** heat score and real deaths in the July 2023 heatwave\n"
-                "- **E5:** the weather values that the model uses most"
+                "- **E5:** the weather values that the model uses most\n"
+                "- **E6:** prediction errors for small, medium and large populations "
+                "within each age group"
             )
+    with card("E6 · Does prediction error vary with population size?"):
+        st.write("For each age group, we split the 73 regions into thirds by their average "
+                 "January population in 2023 and 2024. We calculate MAE and RMSE for each "
+                 "third and compare model MAE with the 2015–2019 baseline.")
+        st.write("Spearman’s correlation uses one population and one MAE per region, "
+                 "giving 73 pairs per age group. Rates can fluctuate more in smaller "
+                 "populations because each death changes the rate by a larger amount.")
 with limits_tab:
     e3 = {name: metrics["E3", name, "Spearman"] for name in ["80+", "under 20"]}
     e4 = metrics["E4", "80+, July 2023", "Spearman"]
