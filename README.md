@@ -13,6 +13,7 @@ Team: Karan Ray (26132338), Merve Kara (25275852), Srinibas (25261941).
 - Our data files in data/raw/. They are in this repository, so you get exactly the data we used and the same numbers. Without them, the pipeline downloads everything again (about 2 hours).
 
 Run all commands from the project folder.
+
 ## 2. Setup
 ```bash
 python3.12 -m venv .venv
@@ -30,11 +31,23 @@ docker compose up -d --wait
 python src/db.py
 ```
 You should see `PostgreSQL version: 17...` and `MongoDB version: 8...`
+
 ## 3. Load our saved weather
 ```bash
 docker compose exec -T mongodb sh -c 'mongorestore -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --archive --gzip' < data/raw/raw_weather.archive.gz
 ```
-This takes a few seconds. On Windows, run it in Git Bash.
+Run the command above in Bash or Git Bash on Windows. Restore the archive once for a
+fresh database. Keep `MONGO_DB=heatready` to match the database name in the archive.
+
+For Windows PowerShell, use these two commands instead of the Bash command above.
+
+```powershell
+docker compose cp .\data\raw\raw_weather.archive.gz mongodb:/tmp/raw_weather.archive.gz
+docker compose exec -T mongodb sh -c 'mongorestore -u $MONGO_INITDB_ROOT_USERNAME -p $MONGO_INITDB_ROOT_PASSWORD --authenticationDatabase admin --archive=/tmp/raw_weather.archive.gz --gzip'
+```
+
+Expect 730 documents in `raw_weather`, one per region and year.
+
 ## 4. Run the pipeline
 ```bash
 python run_pipeline.py
@@ -51,17 +64,40 @@ first error.
 
 Each part can also run alone, for example `python src/ingest.py regions` or
 `python src/clean.py quality`.
+### Refresh the E6 results
+
+The pipeline runs E1–E5. To update the population analysis after each successful run, use
+the saved predictions from that run. This step does not retrain the model.
+
+```bash
+python src/population_evaluation.py
+```
+
+The script saves a summary in MongoDB and writes 15 rows to
+`results/population_evaluation.csv`. The dashboard reads this file. If you skip this step,
+it may still show results from an earlier run.
+
 ## 5. Dashboard and tests
 ```bash
-streamlit run src/app.py
+python -m streamlit run src/app.py
 ```
-The dashboard opens at http://localhost:8501, with a button for each of its 7 pages at the top.
+The dashboard opens at http://localhost:8501, where you can select **Model results → Population size**
+to explore E6 by age group. Refresh the page after updating the CSV.
+
+Run the tests in a second terminal with the virtual environment active, or stop Streamlit
+with Ctrl+C first.
+
 ```bash
-pytest
+python -m pytest -q
 ```
-Expected output: `33 passed`. The tests need no database. They check reading, cleaning, the model
-and the dashboard, also with bad input such as missing weeks, duplicate or missing age bands, and invalid numbers.
-## 7. Results you should get
+Expect `33 passed` without running either database. Tests cover ingestion, cleaning,
+pipeline failures, modelling, the dashboard and E6. They include missing weeks,
+duplicate age bands and mismatched prediction keys.
+
+## 6. Results
+
+For the 80+ age group, EL54 (Ipeiros, Greece) has the highest estimated heat score
+(+22.0%). This association does not establish that heat caused the deaths.
 
 | Test | Question | Result |
 |---|---|---|
@@ -70,9 +106,10 @@ and the dashboard, also with bad input such as missing weeks, duplicate or missi
 | E3 | Is the ranking stable when one training year is left out? (Spearman) | 80+ 0.92, 60-79 0.83, 40-59 0.68, 20-39 0.62, under 20 0.53 |
 | E4 | Did regions with a high score have more deaths in the July 2023 heatwave? (Spearman, 80+) | 0.43 for 52 regions, but only 0.19 with a fully separate score from 2015-2019 |
 | E5 | Which weather values does the model use most in hot weeks? (rise in MAE when one is mixed up) | warm nights 0.40, heat 1 week before 0.23, average temperature 0.17 |
-## E6. Prediction errors by population size (optional)
+| E6 | Does prediction error vary with age-group population size? | For ages 80+, MAE was 23.31 in small cohorts and 11.23 in large cohorts. |
 
-After the pipeline finishes, run `python src/population_evaluation.py` from the project root.
+## 7. E6 method and interpretation
+
 E6 joins PostgreSQL population and death counts to MongoDB `test_predictions` by region,
 age, ISO year and week. It requires the complete 2023-2024 panel (13,140 unique keys).
 Use both databases from the same pipeline run. The original prediction records lack a run ID,
@@ -109,19 +146,17 @@ db.population_evaluation.find({experiment: "E6"}, {_id: 0, input_sha256: 1, obse
 docker compose stop
 ```
 This keeps the data. `docker compose down -v` deletes it.
-## 9. Datasets
 
-The most sensitive region for people aged 80+ is EL54 Ipeiros in Greece, with a heat score of
-+22.0%. The heat score is an estimate of a link between heat and deaths, not proof of a cause.
-## 7. Datasets
+## 9. Datasets
 
 | Dataset | Source and access date | Licence | Structure | Records and filtering |
 |---|---|---|---|---|
 | Weekly deaths | Eurostat [demo_r_mwk3_20](https://ec.europa.eu/eurostat/databrowser/view/demo_r_mwk3_20/default/table), 9 Dec 2026 | Eurostat reuse policy | TSV, one column per week, values like `412 p` | 302,760 loaded (both sexes, 4 countries, 2015-2024); 65,700 used (73 regions, 5 age groups, weeks 22-39) |
 | Population | Eurostat [demo_r_pjangrp3](https://ec.europa.eu/eurostat/databrowser/view/demo_r_pjangrp3/default/table), 9 Dec 2026 | Eurostat reuse policy | TSV, one column per year | 17,820 loaded; 19 age bands added into 5 groups: 3,650 |
 | Region maps | Eurostat [GISCO NUTS 2021](https://gisco-services.ec.europa.eu/distribution/v2/nuts/), 9 Dec 2026 | © EuroGeographics for the administrative boundaries | GeoJSON | 80 regions loaded, 73 used (without FRY1-FRY5, ES63, ES64) |
-| Daily weather | [Open-Meteo](https://open-meteo.com/en/docs/historical-weather-api), 13 Dec 2026 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | JSON, one document per region and year | 730 documents (107,310 days); 13,140 weeks |
-## 8. Code sources
+| Daily weather | [Open-Meteo](https://open-meteo.com/en/docs/historical-weather-api), 13 Dec 2026 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | JSON, one document per region and year | 730 documents containing 107,310 daily observations, aggregated into 13,140 region-week records |
+
+## 10. Code sources
 We adapted our code from the examples on these pages and changed the names, data and settings.
 
 | File | Pages |
