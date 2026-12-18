@@ -30,6 +30,18 @@ def test_text_instead_of_number():
     with pytest.raises(ValueError):
         ingest.split_value("abc")
 
+@pytest.mark.parametrize("value", ["  ", "abc", "-1"])
+def test_invalid_population_stops_before_save(monkeypatch, value):
+    table = pd.DataFrame({
+        "geo": ["ES30", "ES30"], "age": ["Y80-84", "Y85-89"],
+        "period": ["2023", "2023"], "value": ["412 p", value],
+    })
+    monkeypatch.setattr(ingest, "read_eurostat", lambda path, years: table)
+    monkeypatch.setattr(ingest, "save_rows", lambda sql, rows: pytest.fail("Unexpected write"))
+    with pytest.raises(ValueError, match="Invalid population.*ES30.*Y85-89.*2023"):
+        ingest.load_population(None)
+
+
 def test_read_eurostat(tmp_path):
     path = tmp_path / "small.tsv"
     path.write_text(EUROSTAT_TEXT)
