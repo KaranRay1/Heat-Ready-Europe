@@ -1,0 +1,74 @@
+{
+ "type": "FeatureCollection",
+ "name": "NUTS_LB_2021_4326",
+ "crs": {
+  "type": "name",
+  "properties": {
+   "name": "urn:ogc:def:crs:EPSG::4326"
+  }
+ },
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "NUTS_ID": "EL54",
+    "LAT": 39.60392318,
+    "LON": 20.78510002,
+    "LEVL_CODE": 2,
+    "CNTR_CODE": "EL",
+    "NAME_LATN": "Ipeiros",
+    "NUTS_NAME": "Ήπειρος",
+    "MOUNT_TYPE": 0,
+    "URBN_TYPE": 0,
+    "COAST_TYPE": 0,
+    "NAME_ENGL": "Greece",
+    "NAME_FREN": "Grèce",
+    "ISO3_CODE": "GRC",
+    "SVRG_UN": "UN Member State",
+    "CAPT": "Athens",
+    "EU_STAT": "T",
+    "EFTA_STAT": "F",
+    "CC_STAT": "F",
+    "NAME_GERM": "Griechenland"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     20.785100017000048,
+     39.60392317600008
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "NUTS_ID": "ES30",
+    "LAT": 40.50075956,
+    "LON": -3.71193633,
+    "LEVL_CODE": 2,
+    "CNTR_CODE": "ES",
+    "NAME_LATN": "Comunidad de Madrid",
+    "NUTS_NAME": "Comunidad de Madrid",
+    "MOUNT_TYPE": 0,
+    "URBN_TYPE": 0,
+    "COAST_TYPE": 0,
+    "NAME_ENGL": "Spain",
+    "NAME_FREN": "Espagne",
+    "ISO3_CODE": "ESP",
+    "SVRG_UN": "UN Member State",
+    "CAPT": "Madrid",
+    "EU_STAT": "T",
+    "EFTA_STAT": "F",
+    "CC_STAT": "F",
+    "NAME_GERM": "Spanien"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.711936334999962,
+     40.50075956200004
+    ]
+   }
+  }
+ ]
+}
