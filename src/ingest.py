@@ -53,6 +53,8 @@ def read_eurostat(path, periods):
 
 def split_value(text):
     parts = text.split()
+    if not parts:
+        raise ValueError("Empty Eurostat cell")
     if parts[0] == ":":
         return None, None
     if len(parts) == 2:
@@ -91,7 +93,14 @@ def load_population(mongo):
     table = read_eurostat(RAW_DIR / POPULATION_FILE, years)
     rows = []
     for row in table.itertuples():
-        population, flag = split_value(row.value)
+        try:
+            population, flag = split_value(row.value)
+            if population is not None and population < 0:
+                raise ValueError("Negative population")
+        except ValueError as exc:
+            raise ValueError(
+                f"Invalid population {row.value!r} for {row.geo}, {row.age}, {row.period}"
+            ) from exc
         rows.append((row.geo, row.age, int(row.period), population, flag))
     save_rows("""
         INSERT INTO raw_population (nuts_code, age_code, year, population, flag)
