@@ -37,6 +37,14 @@ def group_ages(table):
     table = table[table["age_group"].notna()]
     if table["population"].isna().any():
         raise ValueError("Some age bands have no population")
+    if table.duplicated(["nuts_code", "year", "age_code"]).any():
+        raise ValueError("Duplicate age band in population data")
+
+    # A missing row can leave a plausible but incomplete population total.
+    expected = pd.Series(AGE_BANDS).value_counts()
+    counts = table.groupby(POPULATION_KEYS)["age_code"].transform("size")
+    if (counts != table["age_group"].map(expected)).any():
+        raise ValueError("Missing age band in population data")
     return table.groupby(POPULATION_KEYS, as_index=False)["population"].sum()
 
 def clean_population(mongo):
